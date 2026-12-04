@@ -850,6 +850,10 @@ async function rload() {
     const r = await (await fetch("/api/research?sym=" + encodeURIComponent(sym))).json();
     if (seq !== RSEQ || sym !== MSYM) return;
     if (r.error) { el.innerHTML = ""; return; }
+    if (r.partial) {
+      el.innerHTML = `<div class="rp"><div class="rp-sec"><div class="h">SHORT NOTE · ${esc(r.name)}</div><p><b>NSE refused the app's request</b>, so there is no score, valuation or quarterly results.</p>${r.summary.map(l => `<p>${esc(l)}</p>`).join("")}${r.wiki ? `<p class="rp-wiki">${esc(r.wiki.text)} ${r.wiki.url ? `<a href="${esc(r.wiki.url)}" target="_blank" rel="noopener">Wikipedia ↗</a>` : ""}</p>` : ""}</div></div>`;
+      return;
+    }
     RPT = r; rdraw();
   } catch (e) { if (seq === RSEQ) el.innerHTML = '<div class="rp"><div class="muted">Research note unavailable right now.</div></div>'; }
 }

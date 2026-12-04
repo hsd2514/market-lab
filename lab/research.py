@@ -5,6 +5,7 @@ Rules-based (no opinions are invented); cached for 12 hours per stock."""
 import json
 import re
 import time
+import urllib.error
 import urllib.parse
 
 import numpy as np
@@ -309,10 +310,28 @@ def build(sym):
     return out
 
 
+def short_note(sym):
+    """Shown when NSE refuses the quote or filings request: only what does not come from NSE's API.
+    No score, valuation or results, since those need NSE's numbers. Not cached, so the full note returns with NSE."""
+    c = U.U["cls"].get(sym) or {}
+    name = c.get("name") or sym
+    sector = c.get("sector") or ""
+    what, _ = I.lookup(c.get("basic") or "", sector)
+    moves = [(label, ret(sym, days)) for label, days in (("3 months", 63), ("1 year", 250))]
+    lines = [f"{name}: {what}"] + ([f"Sector: {sector}."] if sector else [])
+    lines += [f"Share price over {label}: {v:+.1f}%." for label, v in moves if v is not None]
+    return {"sym": sym, "name": name, "partial": True, "summary": lines, "wiki": wiki(c.get("name"))}
+
+
 def report(sym, fresh=False):
     p = DIR / f"{sym}.json"
     if not fresh and p.exists() and time.time() - p.stat().st_mtime < 12 * 3600:
         return json.loads(p.read_text())
-    r = build(sym)
+    try:
+        r = build(sym)
+    except urllib.error.HTTPError as e:
+        if e.code != 403:
+            raise
+        return json.loads(p.read_text()) if p.exists() else short_note(sym)
     p.write_text(json.dumps(r, default=float))
     return r
